@@ -37,7 +37,23 @@
   .err { color: #ff9a9e; font-weight: 700; min-height: 1.3em; }
 
   /* attente */
-  #wait { justify-content: center; align-items: center; text-align: center; padding: 30px; gap: 14px; }
+  #wait { justify-content: safe center; align-items: center; text-align: center; padding: 64px 20px 30px; gap: 14px; overflow-y: auto; }
+  #wait > * { flex-shrink: 0; }
+  .howto { background: rgba(255,255,255,.08); border-radius: 18px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 9px; max-width: 420px; width: 100%; }
+  .howto .ht { font-weight: 900; font-size: 17px; text-align: center; }
+  .howto .step { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.35; }
+  .howto .step i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 13px; color: #1a1033; background: linear-gradient(135deg, var(--y), var(--r)); }
+  .howto b { color: var(--y); }
+  .howto .more { font-size: 13px; opacity: .7; text-align: center; }
+  #help .howto { max-width: none; }
+  #hand.mine .card.ok { transform: translateY(-12px); animation: okglow 1.1s ease-in-out infinite alternate; z-index: 2; }
+  #hand.mine .card.ok.sel { transform: translateY(-26px) scale(1.06); animation: none; z-index: 5; }
+  @keyframes okglow { from { box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 10px rgba(255,255,255,.4); } to { box-shadow: 0 0 0 4px #fff, 0 0 28px rgba(255,236,150,.95); } }
+  #hand.mine .card.dim { filter: brightness(.35) saturate(.4); }
+  #drawBtn.nudge { animation: nudge 1s ease-in-out infinite; box-shadow: 0 0 0 4px #fff, 0 0 26px #8b7bff; }
+  @keyframes nudge { 50% { transform: scale(1.08); } }
+  #msg.coach { font-size: 19px; font-weight: 900; opacity: 1; color: #fff; animation: coach 1s ease-in-out infinite; }
+  @keyframes coach { 50% { transform: translateY(4px); } }
   #wait .me { font-size: 30px; font-weight: 900; }
   #wait .sub { opacity: .75; font-size: 18px; }
   .dots::after { content: ''; animation: dots 1.5s steps(4) infinite; }
@@ -184,6 +200,12 @@
   <div class="colpick" id="colorPick2"></div>
   <div class="sub"><span data-i18n="p.atTable"></span><span class="dots"></span></div>
   <div class="sub" id="waitCount"></div>
+  <div class="howto"><div class="ht" data-i18n="how.title"></div>
+    <div class="step"><i>1</i><span data-i18n="how.1"></span></div>
+    <div class="step"><i>2</i><span data-i18n="how.p2"></span></div>
+    <div class="step"><i>3</i><span data-i18n="how.3"></span></div>
+    <div class="step"><i>4</i><span data-i18n="how.4"></span></div>
+    <div class="more" data-i18n="how.more"></div></div>
   <div class="rulesList" id="waitRules"></div>
 </div>
 
@@ -233,9 +255,14 @@
 <button id="helpBtn" style="display:none" aria-label="Aide">?</button>
 <div id="help">
   <div class="langSlot"></div>
+  <div class="howto"><div class="ht" data-i18n="how.title"></div>
+    <div class="step"><i>1</i><span data-i18n="how.1"></span></div>
+    <div class="step"><i>2</i><span data-i18n="how.p2"></span></div>
+    <div class="step"><i>3</i><span data-i18n="how.3"></span></div>
+    <div class="step"><i>4</i><span data-i18n="how.4"></span></div>
+    </div>
   <h3 class="logo" data-i18n="p.specialCards"></h3>
   <div id="helpList"></div>
-  <div class="note" data-i18n="p.helpNote"></div>
   <button id="helpClose" data-i18n="p.gotIt"></button>
 </div>
 
@@ -251,6 +278,7 @@ const urlSalle = (new URLSearchParams(location.search).get('salle') || '').toUpp
 let SALLE = urlSalle || localStorage.getItem('volte-salle') || '';
 if (urlSalle && urlSalle !== localStorage.getItem('volte-salle')) { localStorage.setItem('volte-salle', urlSalle); localStorage.removeItem('volte-id'); myId = null; }
 const Q = () => SALLE ? '&salle=' + encodeURIComponent(SALLE) : '';
+let coachTurns = 0;
 let S = null, selected = null, wasMyTurn = false, knownCards = new Set(), firstRender = true, lastSeq = 0;
 
 function show(id) { document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id)); document.body.classList.toggle('ingame', id === 'game'); $('#helpBtn').style.display = (id === 'game' || id === 'wait') ? '' : 'none'; }
@@ -516,7 +544,7 @@ function render() {
   if (s.turnEndsIn != null) { const nd = Date.now() + s.turnEndsIn; if (!deadline || Math.abs(nd - deadline) > 400) { if (!deadline || nd > deadline + 400) buzzedLow = false; deadline = nd; } total = s.turnTotal; }
   else deadline = null;
   document.body.classList.toggle('turn', s.myTurn);
-  if (s.myTurn && !wasMyTurn) buzz([60, 40, 60]);
+  if (s.myTurn && !wasMyTurn) { buzz([60, 40, 60]); coachTurns++; }
   wasMyTurn = s.myTurn;
 
   const cur = s.players.find(p => p.current);
@@ -531,6 +559,9 @@ function render() {
   $('#drawBtn').disabled = !s.myTurn;
   $('#drawBtn').textContent = s.myTurn && s.pendingDraw ? T('p.drawN', { n: s.pendingDraw }) : T('p.draw');
   $('#passBtn').style.display = s.pendingDrawn ? '' : 'none';
+  $('#drawBtn').classList.toggle('nudge', s.myTurn && !s.pendingDrawn && !s.hand.some(c => c.playable));
+  // petit guide les premiers tours : on montre quoi faire en gros
+  const coach = s.myTurn && !selected && !s.pendingDrawn && coachTurns <= 4 && !s.pendingDraw;
 
   // la carte selectionnee doit toujours etre jouable
   if (selected && !s.hand.some(c => c.id === selected && (c.playable || c.jump))) selected = null;
@@ -551,6 +582,8 @@ function render() {
   $('#msg').textContent = tip ? `${tip[0]}${LANG === 'fr' ? ' : ' : ': '}${tip[1]}` : sevenTip ? sevenTip : (!s.myTurn && hasJump) ? T('p.jumpTip') : s.myTurn
     ? (s.pendingDraw && !hasPlayable ? T('p.nothingCounter', { n: s.pendingDraw }) : selected ? T('p.tapAgain') : hasPlayable ? T('p.tapGlow') : T('p.noPlay'))
     : (l => l ? (l.k ? I18N.logText(LANG, l) : l.text) : '')(s.log[s.log.length - 1]);
+  $('#msg').classList.toggle('coach', !!coach);
+  if (coach) $('#msg').textContent = hasPlayable ? T('p.coach') : T('p.coachDraw');
 
   // alertes VOLTE / Attrape
   const bar = $('#alertBar');
@@ -576,7 +609,7 @@ function render() {
   hand.style.setProperty('--ov', Math.max(ov, -cw * .6) + 'px');
   hand.classList.toggle('mine', s.myTurn);
   hand.innerHTML = s.hand.map(c => {
-    const cls = [s.myTurn && !c.playable ? 'dim' : '', c.jump ? 'jump' : '', c.id === selected ? 'sel' : '', !firstRender && !knownCards.has(c.id) ? 'fresh' : ''].join(' ');
+    const cls = [s.myTurn && !c.playable ? 'dim' : '', s.myTurn && c.playable ? 'ok' : '', c.jump ? 'jump' : '', c.id === selected ? 'sel' : '', !firstRender && !knownCards.has(c.id) ? 'fresh' : ''].join(' ');
     return cardHTML(c, { cls });
   }).join('');
   knownCards = new Set(s.hand.map(c => c.id)); firstRender = false;

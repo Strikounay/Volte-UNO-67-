@@ -20,6 +20,10 @@
   .err { color: #ff9a9e; font-weight: 800; min-height: 1.4em; margin-top: 14px; }
   .cards { display: flex; justify-content: center; margin: 10px 0 0; }
   .cards .card { --w: 70px; margin: 0 -10px; }
+  .steps { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; max-width: 860px; margin: 8px auto 0; }
+  .step { flex: 1 1 220px; background: rgba(255,255,255,.08); border-radius: 18px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; text-align: left; font-size: 16px; line-height: 1.4; }
+  .step i { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; color: #1a1033; background: linear-gradient(135deg, var(--y), var(--r)); }
+  .step b { color: var(--y); }
   #langBox { position: fixed; top: 14px; right: 14px; }
   .langPick { display: inline-flex; background: rgba(255,255,255,.12); border-radius: 12px; padding: 3px; gap: 2px; }
   .langPick button { font-size: 15px; padding: 7px 12px; border-radius: 9px; background: transparent; color: #fff; box-shadow: none; }
@@ -31,7 +35,12 @@
 <div>
   <h1>VOLTE</h1>
   <div class="cards" id="cards"></div>
-  <p><span data-i18n="a.tagline"></span><br><span data-i18n="a.how"></span></p>
+  <p data-i18n="a.tagline"></p>
+  <div class="steps">
+    <div class="step"><i>1</i><span data-i18n="a.s1"></span></div>
+    <div class="step"><i>2</i><span data-i18n="a.s2"></span></div>
+    <div class="step"><i>3</i><span data-i18n="a.s3"></span></div>
+  </div>
   <div class="row">
     <button id="create" data-i18n="a.create"></button>
     <a class="btn alt" href="/j" data-i18n="a.joinCode"></a>
