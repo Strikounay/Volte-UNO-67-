@@ -54,6 +54,16 @@ Garde l'onglet de la table ouvert : son adresse contient la clé qui permet de l
 
 ## Mettre à jour le jeu plus tard
 
-Quand je te donne une nouvelle version : sur GitHub, ouvre le dépôt → **Add file** → **Upload files**,
-glisse les fichiers modifiés (ils remplacent les anciens) → **Commit changes**.
-Render redéploie tout seul en 2 minutes.
+Quand je te donne une nouvelle version :
+
+1. Dézippe le nouveau `volte.zip` sur ton PC.
+2. Sur GitHub, ouvre ton dépôt `volte` → **Add file** → **Upload files**.
+3. Ouvre le dossier `volte` dézippé, sélectionne **tout ce qu'il y a dedans** (dont le dossier `public`)
+   et glisse-le dans la page. Les fichiers du même nom remplacent les anciens.
+4. En bas, clique **Commit changes**.
+5. Render voit le changement et remet le site à jour tout seul en 2 à 3 minutes
+   (sur Render, l'onglet **Events** du service affiche « Deploy live » quand c'est fini).
+6. Sur l'ordi et les téléphones, recharge la page (Ctrl + F5 sur PC).
+
+Si rien ne change au bout de 5 minutes : sur Render, ouvre le service → **Manual Deploy** → **Deploy latest commit**.
+Attention : une mise à jour redémarre le serveur, donc les tables en cours sont fermées. Fais-la entre deux parties.
