@@ -1,0 +1,12 @@
+# Configuration pour l'hébergeur Render (offre gratuite).
+services:
+  - type: web
+    name: volte
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /favicon.ico
+    envVars:
+      - key: VOLTE_EN_LIGNE
+        value: "1"

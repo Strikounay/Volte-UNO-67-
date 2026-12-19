@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOLTE</title>
+<link rel="stylesheet" href="cards.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; color: #f4f1ff;
+    background: radial-gradient(ellipse at 50% 40%, #3a2a8a 0%, #1d1550 50%, #0c0824 100%);
+    display: grid; place-items: center; text-align: center; padding: 30px; }
+  h1 { font-size: clamp(70px, 14vw, 170px); margin: 0; transform: rotate(-6deg); font-weight: 900; font-style: italic;
+    background: linear-gradient(90deg, var(--r), var(--y), var(--g), var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { font-size: 20px; opacity: .85; max-width: 620px; margin: 18px auto; line-height: 1.5; }
+  .row { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+  button, a.btn { font: inherit; font-weight: 900; font-size: 22px; border: 0; border-radius: 16px; padding: 18px 30px; cursor: pointer; text-decoration: none; display: inline-block;
+    background: linear-gradient(135deg, var(--y), var(--r)); color: #1a1033; box-shadow: 0 6px 0 #7a1a3a; }
+  a.btn.alt { background: rgba(255,255,255,.12); color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.3); }
+  .err { color: #ff9a9e; font-weight: 800; min-height: 1.4em; margin-top: 14px; }
+  .cards { display: flex; justify-content: center; margin: 10px 0 0; }
+  .cards .card { --w: 70px; margin: 0 -10px; }
+  #langBox { position: fixed; top: 14px; right: 14px; }
+  .langPick { display: inline-flex; background: rgba(255,255,255,.12); border-radius: 12px; padding: 3px; gap: 2px; }
+  .langPick button { font-size: 15px; padding: 7px 12px; border-radius: 9px; background: transparent; color: #fff; box-shadow: none; }
+  .langPick button.on { background: #fff; color: #1a1033; }
+</style>
+</head>
+<body>
+<div id="langBox"></div>
+<div>
+  <h1>VOLTE</h1>
+  <div class="cards" id="cards"></div>
+  <p><span data-i18n="a.tagline"></span><br><span data-i18n="a.how"></span></p>
+  <div class="row">
+    <button id="create" data-i18n="a.create"></button>
+    <a class="btn alt" href="/j" data-i18n="a.joinCode"></a>
+  </div>
+  <div class="err" id="err"></div>
+  <p style="font-size:14px;opacity:.6" data-i18n="a.sleep"></p>
+</div>
+<script src="i18n.js"></script>
+<script src="cards.js"></script>
+<script>
+document.getElementById('langBox').innerHTML = langPicker();
+applyI18n();
+document.getElementById('cards').innerHTML = [
+  { id: 1, color: 'r', value: '7' }, { id: 2, color: 'y', value: 'skip' }, { id: 3, color: null, value: 'rain' },
+  { id: 4, color: 'g', value: '+2' }, { id: 5, color: 'b', value: 'rev' },
+].map((c, i) => cardHTML(c, { style: `transform:rotate(${(i - 2) * 9}deg) translateY(${Math.abs(i - 2) * 8}px)` })).join('');
+document.getElementById('create').onclick = async () => {
+  const b = document.getElementById('create');
+  b.disabled = true; b.textContent = T('a.creating');
+  try {
+    const r = await fetch('/api/room?lang=' + LANG, { method: 'POST' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Error');
+    location.href = `/?salle=${j.code}&cle=${j.key}`;
+  } catch (e) {
+    document.getElementById('err').textContent = e.message;
+    b.disabled = false; b.textContent = T('a.create');
+  }
+};
+</script>
+</body>
+</html>

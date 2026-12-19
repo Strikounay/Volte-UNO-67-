@@ -1,0 +1,14 @@
+{
+  "name": "volte",
+  "version": "1.0.0",
+  "description": "VOLTE : jeu de cartes multijoueur (l'écran sert de table, les téléphones tiennent les mains)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
