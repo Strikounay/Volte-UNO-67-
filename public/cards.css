@@ -107,3 +107,16 @@
   background: linear-gradient(90deg, var(--r), var(--y), var(--g), var(--b));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+
+/* carte +6 : tres rare, rouge feu */
+.card.c-x { --c1: #3a0716; --c2: #0d0206; }
+.card.c-x .hex::before { background: linear-gradient(140deg, #ff2d55 0%, #ff7a00 60%, #ffd000 100%); }
+.card.c-x .big { text-shadow: 0 0 calc(var(--w)*.08) rgba(255,80,0,.9), calc(var(--w)*.025) calc(var(--w)*.03) 0 rgba(20,18,43,.6); }
+/* resume de l'effet, en bas des cartes speciales */
+.card .cap {
+  position: absolute; z-index: 3; left: 7%; top: 15.5%; max-width: 86%;
+  padding: calc(var(--w)*.012) calc(var(--w)*.035); border-radius: calc(var(--w)*.05);
+  background: rgba(10,8,25,.72); color: #fff; text-align: left; white-space: normal;
+  font-size: calc(var(--w) * .085); font-weight: 900; line-height: 1.08; letter-spacing: 0;
+}
+.card.back .cap { display: none; }

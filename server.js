@@ -40,7 +40,7 @@ function joinUrl() {
 
 // ---------------------------------------------------------------- cartes
 let cardSeq = 0;
-function buildDeck(specials) {
+function buildDeck(specials, plus6) {
   const deck = [];
   const add = (color, value) => deck.push({ id: ++cardSeq, color, value });
   for (const c of COLORS) {
@@ -50,6 +50,7 @@ function buildDeck(specials) {
   }
   for (let i = 0; i < 4; i++) { add(null, 'wild'); add(null, '+4'); }
   if (specials) for (let i = 0; i < 2; i++) { add(null, 'mirror'); add(null, 'shield'); add(null, 'rain'); }
+  if (plus6) add(null, '+6');                             // une seule dans tout le paquet : tres rare
   return shuffle(deck);
 }
 function shuffle(a) {
@@ -62,6 +63,7 @@ function shuffle(a) {
 function points(card) {
   if (/^\d$/.test(card.value)) return Number(card.value);
   if (['mirror', 'shield', 'rain'].includes(card.value)) return 30;
+  if (card.value === '+6') return 60;
   if (card.color === null) return 50;
   return 20;
 }
@@ -81,7 +83,7 @@ function newGame(code) {
   origin: null,
   phase: 'lobby',        // lobby | playing | over
   players: [],           // {id, name, hand, connected, saidLast, score, avatar, emoji}
-  rules: { stack: false, jumpIn: false, seven: false, specials: true, timer: 0 },
+  rules: { stack: false, stackMix: false, jumpIn: false, jumpAny: false, seven: false, specials: true, plus6: true, score: 'wins', timer: 0 },
   deck: [],
   discard: [],
   color: null,           // couleur active (utile apres un joker)
@@ -143,22 +145,28 @@ function giveCards(p, n) {
 }
 const REACTIONS = ['mirror', 'shield'];
 const NEEDS_COLOR = ['wild', '+4', 'rain'];
+const PLUS = { '+2': 2, '+4': 4, '+6': 6 };
+// cumul : +4 et +6 vont sur n'importe quelle penalite, +2 seulement sur +2
+// (regle « melange » : n'importe quel +2/+4/+6 sur n'importe quel autre)
+function canStack(card) {
+  const r = game.rules;
+  if (!PLUS[card.value] || !(r.stack || r.stackMix)) return false;
+  if (r.stackMix || card.value !== '+2') return true;
+  return top().value === '+2';
+}
 function canPlay(card) {
   const t = top();
-  if (game.pendingDraw > 0) {
-    if (REACTIONS.includes(card.value)) return true;
-    return game.rules.stack && (card.value === '+4' || (card.value === '+2' && t.value === '+2'));
-  }
+  if (game.pendingDraw > 0) return REACTIONS.includes(card.value) || canStack(card);
   return card.color === null || card.color === game.color || card.value === t.value;
 }
 function canCounter(p) {
-  return game.rules.stack ? p.hand.some(c => REACTIONS.includes(c.value) || c.value === '+4' || (c.value === '+2' && top().value === '+2'))
-    : p.hand.some(c => REACTIONS.includes(c.value));
+  return p.hand.some(c => REACTIONS.includes(c.value) || canStack(c));
 }
+// hors tour : carte identique (regle jumpIn) ou meme symbole de n'importe quelle couleur (regle jumpAny)
 function canJump(card) {
-  const t = top();
-  return game.rules.jumpIn && game.phase === 'playing' && game.pendingDraw === 0 && !!t &&
-    card.color !== null && card.color === t.color && card.value === t.value;
+  const t = top(), r = game.rules;
+  if (!(r.jumpIn || r.jumpAny) || game.phase !== 'playing' || game.pendingDraw !== 0 || !t || card.color === null || card.value !== t.value) return false;
+  return r.jumpAny || card.color === t.color;
 }
 function nextIndex(steps = 1) {
   const n = game.players.length;
@@ -167,7 +175,7 @@ function nextIndex(steps = 1) {
 function advance(steps) { game.current = nextIndex(steps); game.turnId++; }
 
 function startRound() {
-  game.deck = buildDeck(game.rules.specials);
+  game.deck = buildDeck(game.rules.specials, game.rules.plus6);
   game.discard = [];
   game.direction = 1;
   game.pendingDrawn = null;
@@ -184,6 +192,7 @@ function startRound() {
   while (!/^\d$/.test(first.value)) { game.deck.unshift(first); first = drawOne(); }
   game.discard.push(first);
   game.color = first.color;
+  shuffle(game.players);                                 // nouvel ordre autour de la table a chaque manche
   game.current = crypto.randomInt(game.players.length);
   game.turnId++;
   game.phase = 'playing';
@@ -195,8 +204,8 @@ function endRound(winner) {
   game.phase = 'over';
   game.winner = winner.id;
   game.pendingDraw = 0;
-  let pts = 0;
-  for (const p of game.players) for (const c of p.hand) pts += points(c);
+  let pts = 1;                                           // par defaut : 1 point par manche gagnee
+  if (game.rules.score === 'cards') { pts = 0; for (const p of game.players) for (const c of p.hand) pts += points(c); }
   winner.score += pts;
   game.roundPoints = pts;
   say('l.win', { n: winner.name, pts });
@@ -250,7 +259,7 @@ function act(p, a) {
   if (a.type === 'play' && cur.id !== p.id) {
     const idx = p.hand.findIndex(c => c.id === a.cardId);
     if (idx < 0) return 'e.noCard';
-    if (!canJump(p.hand[idx])) return game.rules.jumpIn ? 'e.jumpOnly' : 'e.notTurn';
+    if (!canJump(p.hand[idx])) return game.rules.jumpAny ? 'e.jumpAnyOnly' : game.rules.jumpIn ? 'e.jumpOnly' : 'e.notTurn';
     game.pendingDrawn = null;
     game.current = game.players.indexOf(p);
     game.turnId++;
@@ -300,7 +309,7 @@ function act(p, a) {
     if (idx < 0) return 'e.noCard';
     const card = p.hand[idx];
     if (game.pendingDrawn && game.pendingDrawn.cardId !== card.id) return 'e.onlyDrawn';
-    if (!canPlay(card)) return game.pendingDraw > 0 ? { k: 'e.counter', p: { k: game.pendingDraw, stack: game.rules.stack } } : 'e.noFit';
+    if (!canPlay(card)) return game.pendingDraw > 0 ? { k: 'e.counter', p: { k: game.pendingDraw, stack: game.rules.stack || game.rules.stackMix } } : 'e.noFit';
     return playCard(p, idx, a);
   }
   return 'e.unknown';
@@ -316,10 +325,11 @@ function playCard(p, idx, a) {
   p.hand.splice(idx, 1);
   game.discard.push(card);
   if (card.color) game.color = card.color; else if (NEEDS_COLOR.includes(card.value)) game.color = a.color;
+  else if (card.value === '+6') game.color = COLORS[crypto.randomInt(COLORS.length)];   // +6 : couleur tiree au hasard
   if (a.last && p.hand.length === 1) p.saidLast = true;
   const wasPending = game.pendingDraw > 0;
   say('l.play', { n: p.name, card: { value: card.value, color: card.color }, color: game.color });
-  const ev = emit('play', { playerId: p.id, card });
+  const ev = emit('play', { playerId: p.id, card, color: game.color });
 
   // cartes speciales VOLTE en reaction a un +2/+4
   if (wasPending && card.value === 'mirror') {
@@ -383,10 +393,11 @@ function playCard(p, idx, a) {
       break;
     }
     case '+2':
-    case '+4': {
+    case '+4':
+    case '+6': {
       const victim = game.players[nextIndex(1)];
-      const k = card.value === '+2' ? 2 : 4;
-      if (game.rules.stack || canCounter(victim)) {      // cumul ou carte de reaction possible : la victime decide
+      const k = PLUS[card.value];
+      if (game.rules.stack || game.rules.stackMix || canCounter(victim)) {      // cumul ou carte de reaction possible : la victime decide
         game.pendingDraw += k;
         game.stackBy = p.id;
         say('l.mustDraw', { n: victim.name, k: game.pendingDraw });
@@ -445,7 +456,8 @@ function hostAct(a) {
     if (game.phase === 'playing') return 'e.rulesBetween';
     const r = a.rules || {};
     game.rules = {
-      stack: !!r.stack, jumpIn: !!r.jumpIn, seven: !!r.seven, specials: !!r.specials,
+      stack: !!r.stack, stackMix: !!r.stackMix, jumpIn: !!r.jumpIn, jumpAny: !!r.jumpAny, seven: !!r.seven,
+      specials: !!r.specials, plus6: !!r.plus6, score: r.score === 'cards' ? 'cards' : 'wins',
       timer: TIMERS.includes(Number(r.timer)) ? Number(r.timer) : 0,
     };
     return;
@@ -533,7 +545,7 @@ function playerView(p) {
 }
 function sortHand(hand) {
   const co = { r: 0, y: 1, g: 2, b: 3 };
-  const vo = v => (/^\d$/.test(v) ? Number(v) : { skip: 10, rev: 11, '+2': 12, wild: 13, '+4': 14, rain: 15, mirror: 16, shield: 17 }[v]);
+  const vo = v => (/^\d$/.test(v) ? Number(v) : { skip: 10, rev: 11, '+2': 12, wild: 13, '+4': 14, rain: 15, mirror: 16, shield: 17, '+6': 18 }[v]);
   return [...hand].sort((a, b) => (co[a.color] ?? 9) - (co[b.color] ?? 9) || vo(a.value) - vo(b.value));
 }
 

@@ -61,12 +61,13 @@
 
   /* jeu */
   #status { text-align: center; font-size: 22px; font-weight: 900; padding: 12px 10px 6px; }
+  body.ingame #status { padding-top: 54px; }
   #status.mine { color: var(--y); text-shadow: 0 0 20px rgba(255,190,11,.6); animation: glow 1.2s infinite alternate; }
   @keyframes glow { to { transform: scale(1.05); } }
   #others { display: flex; gap: 8px; overflow-x: auto; padding: 4px 12px 8px; scrollbar-width: none; justify-content: center; flex-wrap: wrap; }
   .op { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 30px; background: rgba(255,255,255,.08); font-size: 14px; font-weight: 700; white-space: nowrap; }
   .op.cur { background: #fff; color: #1a1033; }
-  .op .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 12px; color: #1a1033; }
+  .op .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 22px; color: #1a1033; flex: none; }
   #mid { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 6px 12px; }
   #topCard .card { --w: 82px; }
   #topInfo { display: flex; flex-direction: column; gap: 10px; min-width: 130px; }
@@ -115,6 +116,8 @@
   @keyframes attn { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,.5); } 50% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(255,255,255,0); } }
   body.alarm::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 15; box-shadow: inset 0 0 0 6px var(--r), inset 0 0 60px rgba(255,90,95,.6); animation: blink .6s infinite alternate; }
   @keyframes blink { from { opacity: .2; } to { opacity: 1; } }
+  #hand .card { touch-action: none; }
+  #hand .card.dragging { z-index: 30; transition: none !important; animation: none !important; box-shadow: 0 0 0 4px #fff, 0 24px 40px rgba(0,0,0,.55) !important; }
   #hand .card.fly { animation: fly .25s ease-in forwards; z-index: 9; }
   @keyframes fly { to { transform: translateY(-340px) scale(.7) rotate(12deg); opacity: 0; } }
   .langPick { display: inline-flex; background: rgba(255,255,255,.12); border-radius: 12px; padding: 3px; gap: 2px; }
@@ -123,7 +126,7 @@
   #langBox { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 10px; z-index: 12; }
   body.ingame #langBox { display: none; }
   #help .langSlot { align-self: flex-start; }
-  #helpBtn { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.15); color: #fff; font-size: 20px; box-shadow: none; z-index: 12; }
+  #helpBtn { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 10px; height: 38px; padding: 0 14px; border-radius: 20px; background: linear-gradient(135deg, var(--y), #ff9f1c); color: #1a1033; font-size: 15px; font-weight: 900; box-shadow: 0 3px 0 #9a5a00, 0 0 18px rgba(255,190,11,.45); z-index: 12; width: auto; }
   #help { position: fixed; inset: 0; background: rgba(8,5,25,.92); z-index: 22; display: none; flex-direction: column; padding: 24px 20px; gap: 14px; overflow-y: auto; }
   #help.on { display: flex; }
   #help h3 { margin: 0 0 4px; font-size: 26px; }
@@ -252,7 +255,7 @@
   <button id="targetCancel" style="background:rgba(255,255,255,.15);color:#fff" data-i18n="p.cancel"></button></div>
 <div id="toast"></div>
 <div id="flash"><div class="t"></div></div>
-<button id="helpBtn" style="display:none" aria-label="Aide">?</button>
+<button id="helpBtn" style="display:none" data-i18n="p.helpBtn"></button>
 <div id="help">
   <div class="langSlot"></div>
   <div class="howto"><div class="ht" data-i18n="how.title"></div>
@@ -414,6 +417,27 @@ function flash(text, sub, color) {
   f.querySelector('.t').innerHTML = `${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
   f.style.background = `radial-gradient(circle, ${color || '#ffffff'}aa 0%, ${color || '#ffffff'}33 45%, transparent 75%), rgba(8,5,25,.72)`;
   f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  flash.at = Date.now();
+}
+// annonce « A toi de jouer » : flash, vibration et petit son (le flash d'une attaque passe en premier)
+let audioCtx = null;
+addEventListener('pointerdown', () => {
+  try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { /* pas de son */ }
+}, { capture: true });
+function ding() {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [660, 990].forEach((f, i) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + i * 0.12); g.gain.exponentialRampToValueAtTime(0.3, t0 + i * 0.12 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.12 + 0.35);
+    o.connect(g).connect(audioCtx.destination); o.start(t0 + i * 0.12); o.stop(t0 + i * 0.12 + 0.4);
+  });
+}
+function announceTurn() {
+  buzz([180, 90, 180]); ding();
+  const go = () => { if (S && S.myTurn && !S.pendingDraw) flash(T('p.yourTurn'), T('p.yourTurnS'), '#ffbe0b'); };
+  if (Date.now() - (flash.at || 0) < 900) setTimeout(go, 1300); else go();
 }
 let evSeq = -1, prevVuln = false, prevCatch = false;
 function onEvents(s) {
@@ -507,13 +531,15 @@ setInterval(tickTimer, 100);
 // --- rendu
 function av(p) { return `<span class="av" style="background:${p.avatar}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(p.emoji || p.name[0].toUpperCase())}</span>`; }
 function rulesText(r) {
-  const RULE_NAMES = { stack: T('p.r.stack'), jumpIn: T('p.r.jumpIn'), seven: T('p.r.seven'), specials: T('p.r.specials') };
+  const RULE_NAMES = { stack: T('p.r.stack'), stackMix: T('p.r.stackMix'), jumpIn: T('p.r.jumpIn'), jumpAny: T('p.r.jumpAny'), seven: T('p.r.seven'), specials: T('p.r.specials'), plus6: T('p.r.plus6') };
   const on = Object.keys(RULE_NAMES).filter(k => r[k]).map(k => '✅ ' + RULE_NAMES[k]);
   if (r.timer) on.push('⏱️ ' + T('p.r.timer', { n: r.timer }));
+  on.push('🏆 ' + T('h.score.' + (r.score || 'wins')));
   return on.length ? `<b>${T('p.rules')}</b><br>` + on.join('<br>') : '';
 }
 let profileShown = false;
 function render() {
+  if (drag && drag.moved) { drag.renderLater = true; return; }
   const s = S;
   if (s.phase === 'lobby') {
     show('wait');
@@ -544,7 +570,7 @@ function render() {
   if (s.turnEndsIn != null) { const nd = Date.now() + s.turnEndsIn; if (!deadline || Math.abs(nd - deadline) > 400) { if (!deadline || nd > deadline + 400) buzzedLow = false; deadline = nd; } total = s.turnTotal; }
   else deadline = null;
   document.body.classList.toggle('turn', s.myTurn);
-  if (s.myTurn && !wasMyTurn) { buzz([60, 40, 60]); coachTurns++; }
+  if (s.myTurn && !wasMyTurn) { coachTurns++; announceTurn(); }
   wasMyTurn = s.myTurn;
 
   const cur = s.players.find(p => p.current);
@@ -590,7 +616,7 @@ function render() {
   const vulnP = s.players.find(p => p.vulnerable);
   if (s.vulnerable) { bar.className = 'on danger'; bar.textContent = T('p.a.vuln'); }
   else if (s.canCatch && vulnP) { bar.className = 'on warn'; bar.textContent = T('p.a.catch', { n: vulnP.name }); }
-  else if (s.myTurn && s.pendingDraw) { bar.className = 'on danger'; const ways = []; if (s.hand.some(c => c.value === 'mirror')) ways.push('🪞 ' + T('card.mirror')); if (s.hand.some(c => c.value === 'shield')) ways.push('🛡️ ' + T('card.shield')); if (s.rules.stack && s.hand.some(c => c.playable && (c.value === '+2' || c.value === '+4'))) ways.push(T('p.a.plus24'));
+  else if (s.myTurn && s.pendingDraw) { bar.className = 'on danger'; const ways = []; if (s.hand.some(c => c.value === 'mirror')) ways.push('🪞 ' + T('card.mirror')); if (s.hand.some(c => c.value === 'shield')) ways.push('🛡️ ' + T('card.shield')); if (s.hand.some(c => c.playable && ['+2', '+4', '+6'].includes(c.value))) ways.push(T('p.a.plus24'));
     bar.textContent = T('p.a.pending', { n: s.pendingDraw }) + (ways.length ? T('p.a.counterWith', { w: ways.join(T('p.a.or')) }) : T('p.a.drawAll')); }
   else if (canSay) { bar.className = 'on warn'; bar.textContent = T('p.a.two'); }
   else bar.className = '';
@@ -619,6 +645,7 @@ function render() {
 // --- interactions
 $('#hand').addEventListener('click', e => {
   const el = e.target.closest('.card'); if (!el || !S || S.phase !== 'playing') return;
+  if (Date.now() - dragJustEnded < 350) return;            // c'etait un lancer, pas un toucher
   const id = Number(el.dataset.id);
   const c = S.hand.find(x => x.id === id);
   if (!c) return;
@@ -627,6 +654,49 @@ $('#hand').addEventListener('click', e => {
   if (selected === id) return playSelected();
   selected = id; render();
 });
+// lancer une carte vers le haut pour la jouer (un simple toucher la met toujours en valeur)
+let drag = null, dragJustEnded = 0;
+$('#hand').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.card'); if (!el || !S || S.phase !== 'playing') return;
+  drag = { el, id: Number(el.dataset.id), x0: e.clientX, y0: e.clientY, t0: performance.now(), dx: 0, dy: 0, moved: false, pid: e.pointerId };
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  drag.dx = e.clientX - drag.x0; drag.dy = e.clientY - drag.y0;
+  if (!drag.moved && Math.hypot(drag.dx, drag.dy) < 10) return;
+  if (!drag.moved) { drag.moved = true; drag.el.classList.add('dragging'); try { drag.el.setPointerCapture(drag.pid); } catch (err) { /* ignore */ } }
+  const lift = Math.min(1.12, 1 + Math.max(0, -drag.dy) / 600);
+  drag.el.style.transform = `translate(${drag.dx}px, ${drag.dy}px) rotate(${drag.dx * 0.06}deg) scale(${lift})`;
+  e.preventDefault();
+}, { passive: false });
+function endDrag(e) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return;
+  const d = drag; drag = null;
+  if (!d.moved) return;
+  dragJustEnded = Date.now();
+  const speed = -d.dy / Math.max(1, performance.now() - d.t0);      // pixels par ms vers le haut
+  const c = S && S.hand.find(x => x.id === d.id);
+  const ok = c && ((S.myTurn && c.playable) || c.jump);
+  if ((d.dy < -110 || (d.dy < -45 && speed > 0.6)) && ok) {
+    selected = d.id;
+    d.el.classList.remove('dragging');
+    if ((['wild', '+4', 'rain'].includes(c.value)) || (c.value === '7' && S.rules.seven && S.hand.length > 1)) { render(); return playSelected(); }
+    buzz(25);
+    d.el.style.transition = 'transform .28s cubic-bezier(.3,.6,.4,1), opacity .28s';
+    d.el.style.transform = `translate(${d.dx * 1.4}px, -${innerHeight}px) rotate(${d.dx * 0.15}deg) scale(.8)`;
+    d.el.style.opacity = '0';
+    d.el.dataset.flung = '1';
+    return doPlay(d.id);
+  }
+  // pas assez loin, ou carte qui ne va pas : elle revient en place
+  if (c && d.dy < -45 && !ok) { toast(T(S.myTurn ? (S.pendingDrawn ? 'p.onlyDrawn' : 'p.noFit') : 'e.notTurn')); buzz(40); }
+  d.el.classList.remove('dragging');
+  d.el.style.transition = 'transform .25s cubic-bezier(.2,1.4,.4,1)';
+  d.el.style.transform = '';
+  setTimeout(() => { d.el.style.transition = ''; if (d.renderLater) render(); }, 260);
+}
+addEventListener('pointerup', endDrag);
+addEventListener('pointercancel', endDrag);
 $('#playBtn').onclick = playSelected;
 let wantLast = false;
 function playSelected() {
@@ -652,7 +722,7 @@ function doPlay(cardId, color, target) {
   const last = S.me.saidLast || wantLast;
   selected = null; wantLast = false;
   const el = document.querySelector(`#hand .card[data-id="${cardId}"]`);
-  if (el) el.classList.add('fly');
+  if (el && !el.dataset.flung) el.classList.add('fly');
   setTimeout(() => act({ type: 'play', cardId, color, last, target }).then(j => { if (j.error) render(); }), 200);
 }
 $('#picker').addEventListener('click', e => {

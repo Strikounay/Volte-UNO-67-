@@ -36,8 +36,15 @@ Laisse la fenêtre noire ouverte pendant la partie, la fermer arrête le jeu.
   Le total grimpe jusqu'à ce que quelqu'un n'ait plus de quoi renvoyer : il pioche tout et passe son tour.
 - **Carte identique hors tour** : si tu as exactement la même carte que la pile (même couleur, même symbole),
   elle se met à briller : touche-la pour couper le tour, même si ce n'est pas à toi. Le jeu continue depuis toi.
+- **Mélange des +2 / +4 / +6** : comme le cumul, mais on peut aussi poser un +2 sur un +4 ou un +6, et inversement.
+- **Même symbole hors tour** : comme la carte identique, mais n'importe quelle couleur suffit (un 5 bleu coupe sur un 5 rouge).
+- **Carte +6** (cochée par défaut) : une seule dans le paquet. Le suivant pioche 6 cartes et la couleur est tirée au hasard.
 - **Échange de main sur le 7** : quand tu poses un 7, tu choisis un joueur et vous échangez vos mains.
 - **Chrono par tour** (10 à 60 s) : une barre se vide sur les téléphones et à l'écran. Temps écoulé = tu pioches et tu passes.
+
+**Score** : par défaut, 1 point par manche gagnée. Option « Points des cartes » : le gagnant marque la valeur des cartes restées dans les mains des autres.
+
+À chaque nouvelle manche, l'ordre des joueurs autour de la table est mélangé.
 
 Les règles se changent entre deux manches (« Retour au salon »). Elles sont affichées sur les téléphones et en haut de la table.
 
@@ -49,6 +56,13 @@ Les règles se changent entre deux manches (« Retour au salon »). Elles sont a
 - **Pluie** 🌧️ : tu choisis la couleur et tous les autres piochent 1 carte… mais 1 chance sur 4 que tu en pioches 1 aussi.
 
 Quand tu as un Miroir ou un Bouclier et qu'on t'envoie un +2/+4, ton téléphone te laisse choisir : contrer ou piocher.
+
+## Jouer une carte sur le téléphone
+
+- **Lance la carte vers le haut** avec le doigt : elle part sur la table.
+- Un simple toucher la met en valeur (avec son explication), un 2e toucher ou le bouton « Jouer » la pose.
+- Les cartes spéciales ont un petit résumé écrit dessus, et le bouton jaune « ❓ Cartes » explique tout.
+- Quand c'est ton tour : le téléphone vibre, fait un petit son et affiche « À toi de jouer ! ».
 
 ## Sons, avatars, émojis
 

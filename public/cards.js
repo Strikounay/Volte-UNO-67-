@@ -1,5 +1,6 @@
 // Rendu des cartes VOLTE en HTML (partage ecran / telephone)
 (function () {
+  const tr = k => (window.T ? window.T(k) : k);
   const ICONS = {
     skip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>',
     rev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-4-4"/><path d="M20 15H7l4 4"/></svg>',
@@ -10,7 +11,7 @@
   };
   function face(v) {
     if (ICONS[v]) return ICONS[v];
-    if (v === '+4') return '+4';
+    if (v === '+4' || v === '+6') return v;
     return v;
   }
   function corner(v) {
@@ -24,23 +25,24 @@
     if (card.back) {
       return `<div class="card back" style="${opts.style || ''}"><div class="hex"><span class="logo">VOLTE</span></div></div>`;
     }
-    const c = card.color || ({ mirror: 'm', shield: 'h', rain: 'p' }[card.value] || 'w');
+    const c = card.color || ({ mirror: 'm', shield: 'h', rain: 'p', '+6': 'x' }[card.value] || 'w');
     const chosen = !card.color && opts.chosen ? ` chosen-${opts.chosen}` : '';
     const under = (card.value === '6' || card.value === '9') ? ' style="text-decoration:underline;text-underline-offset:.08em;text-decoration-thickness:.06em"' : '';
-    const isText = card.value === '+2' || card.value === '+4';
+    const isText = card.value === '+2' || card.value === '+4' || card.value === '+6';
+    // petit resume de l'effet sur les cartes speciales (dans la langue choisie)
+    const cap = /^\d$/.test(card.value) || opts.noCap ? '' : `<span class="cap">${tr('cap.' + card.value)}</span>`;
     return `<div class="card c-${c}${chosen} ${opts.cls || ''}" data-id="${card.id}" style="${opts.style || ''}">
       <span class="corner tl">${corner(card.value)}</span>
       <div class="hex"><span class="big${isText ? ' small' : ''}"${under}>${face(card.value)}</span></div>
-      <span class="corner br">${corner(card.value)}</span>
+      <span class="corner br">${corner(card.value)}</span>${cap}
     </div>`;
   };
   // textes d'aide et noms des couleurs : toujours dans la langue choisie (i18n.js)
-  const tr = k => (window.T ? window.T(k) : k);
   Object.defineProperty(window, 'CARD_HELP', { get: () => {
     const o = {};
-    for (const v of ['skip', 'rev', '+2', 'wild', '+4', 'mirror', 'shield', 'rain']) o[v] = [tr('card.' + v), tr('help.' + v)];
+    for (const v of ['skip', 'rev', '+2', 'wild', '+4', 'mirror', 'shield', 'rain', '+6']) o[v] = [tr('card.' + v), tr('help.' + v)];
     return o;
   } });
-  window.HELP_CARDS = [{ id: 0, color: 'r', value: 'skip' }, { id: 0, color: 'g', value: 'rev' }, { id: 0, color: 'b', value: '+2' }, { id: 0, color: null, value: 'wild' }, { id: 0, color: null, value: '+4' }, { id: 0, color: null, value: 'mirror' }, { id: 0, color: null, value: 'shield' }, { id: 0, color: null, value: 'rain' }];
+  window.HELP_CARDS = [{ id: 0, color: 'r', value: 'skip' }, { id: 0, color: 'g', value: 'rev' }, { id: 0, color: 'b', value: '+2' }, { id: 0, color: null, value: 'wild' }, { id: 0, color: null, value: '+4' }, { id: 0, color: null, value: 'mirror' }, { id: 0, color: null, value: 'shield' }, { id: 0, color: null, value: 'rain' }, { id: 0, color: null, value: '+6' }];
   Object.defineProperty(window, 'COLOR_NAMES', { get: () => ({ r: tr('color.r'), y: tr('color.y'), g: tr('color.g'), b: tr('color.b') }) });
 })();
