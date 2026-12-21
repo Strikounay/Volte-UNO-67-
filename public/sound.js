@@ -81,10 +81,51 @@
     },
   };
 
-  // ---------------- musique : petite boucle joyeuse generee en direct
-  const BPM = 104, STEP = 60 / BPM / 2;       // croches
-  const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
-  const MELO = [0, 2, 1, 2, 0, 2, 1, 2, 1, 2, 0, 2, 1, 0, 2, 1];
+  // ---------------- musique : pop arcade avec une touche de jazz (composition originale, generee en direct)
+  // 16 mesures en boucle : 8 avec la melodie, 8 plus calmes avec des petits arpeges facon borne d'arcade.
+  // Croches swinguees, basse qui marche, accords de piano electrique, batterie avec ride jazz.
+  const BPM = 116, E = 60 / BPM / 2, SWING = 0.34;      // duree d'une croche, retard des croches du temps faible
+  // accords (fa majeur) : Fmaj7 Dm7 Gm7 C7 Am7 D7 Gm7 C7 ; voicings sans fondamentale, facon jazz
+  const PROG = [
+    { root: 41, third: 4, voice: [57, 60, 64, 67] },     // Fmaj9
+    { root: 38, third: 3, voice: [57, 60, 62, 65] },     // Dm7
+    { root: 43, third: 3, voice: [58, 62, 65, 69] },     // Gm9
+    { root: 36, third: 4, voice: [58, 62, 64, 67] },     // C9
+    { root: 45, third: 3, voice: [55, 60, 64, 69] },     // Am7
+    { root: 38, third: 4, voice: [57, 60, 63, 66] },     // D7(b9)
+    { root: 43, third: 3, voice: [58, 62, 65, 69] },     // Gm9
+    { root: 36, third: 4, voice: [58, 62, 64, 67] },     // C9
+  ];
+  // melodie : [croche, note MIDI, longueur en croches], une ligne par mesure
+  const MELODY = [
+    [[0, 72, 1], [1, 69, 1], [2, 72, 2], [4, 76, 2], [6, 74, 1], [7, 72, 1]],
+    [[0, 69, 3], [4, 65, 1], [5, 67, 1], [6, 69, 2]],
+    [[0, 70, 1], [1, 74, 1], [2, 77, 2], [4, 76, 1], [5, 74, 1], [6, 70, 2]],
+    [[0, 72, 4], [5, 70, 1], [6, 67, 1], [7, 64, 1]],
+    [[0, 72, 1], [1, 76, 1], [2, 79, 2], [4, 77, 1], [5, 76, 1], [6, 72, 2]],
+    [[0, 74, 2], [2, 78, 1], [3, 81, 2], [6, 78, 1], [7, 74, 1]],
+    [[0, 77, 2], [2, 74, 1], [3, 70, 1], [4, 74, 2], [6, 72, 1], [7, 70, 1]],
+    [[0, 69, 1], [1, 70, 1], [2, 72, 1], [3, 76, 1], [4, 79, 3]],
+  ];
+  function lead(n, dur, at) {                               // lead « arcade » : carre + triangle legerement desaccorde
+    tone(N(n), dur, { type: 'square', vol: 0.05, at, dest: musicGain, attack: 0.012 });
+    tone(N(n) * 1.004, dur * 1.1, { type: 'triangle', vol: 0.07, at, dest: musicGain, attack: 0.012 });
+  }
+  function keys(notes, dur, at, vol = 0.055) {              // piano electrique doux
+    for (const n of notes) {
+      tone(N(n), dur, { type: 'sine', vol, at, dest: musicGain, attack: 0.008 });
+      tone(N(n) * 2, dur * 0.4, { type: 'triangle', vol: vol * 0.25, at, dest: musicGain, attack: 0.004 });
+    }
+  }
+  function bassNote(n, at) {
+    tone(N(n), E * 1.7, { type: 'triangle', vol: 0.55, at, dest: musicGain, attack: 0.01 });
+    tone(N(n), E * 0.5, { type: 'sine', vol: 0.3, at, dest: musicGain, attack: 0.003 });
+  }
+  function walk(i) {                                        // basse qui marche : fondamentale, tierce, quinte, note d'approche
+    const c = PROG[i % 8], next = PROG[(i + 1) % 8].root;
+    const approach = next + (next > c.root + 7 ? -1 : 1);
+    return [c.root, c.root + c.third, c.root + 7, approach];
+  }
   let step = 0, nextT = 0, timer = null;
   function startMusic() {
     if (timer) return;
@@ -92,16 +133,28 @@
     timer = setInterval(schedule, 25);
   }
   function schedule() {
-    while (nextT < ctx.currentTime + 0.12) {
-      const bar = Math.floor(step / 8) % CHORDS.length, s = step % 8, ch = CHORDS[bar];
-      const at = nextT - ctx.currentTime;
-      if (s === 0 || s === 4 || s === 6) tone(N(ch[0] - 24), STEP * 1.8, { type: 'triangle', vol: 0.5, at, dest: musicGain });
-      const n = ch[MELO[(step % 16)]] + 12 + (s === 7 ? 12 : 0);
-      tone(N(n), STEP * 0.9, { type: 'square', vol: 0.06, at, dest: musicGain, attack: 0.01 });
-      if (s % 2 === 1) noise(0.05, { vol: 0.12, from: 9000, to: 7000, at, dest: musicGain, type: 'highpass' });
-      if (s === 0 || s === 4) tone(110, 0.12, { vol: 0.35, to: 45, at, dest: musicGain });
-      if (s === 2 || s === 6) noise(0.12, { vol: 0.15, from: 2500, to: 1200, at, dest: musicGain });
-      step++; nextT += STEP;
+    while (nextT < ctx.currentTime + 0.15) {
+      const s = step % 8, bar = Math.floor(step / 8) % 16, i = bar % 8, chord = PROG[i];
+      const B = bar >= 8;                                   // 2e partie : sans melodie
+      const at = Math.max(0, nextT - ctx.currentTime + (s % 2 ? E * SWING : 0));
+      // basse
+      if (s % 2 === 0) bassNote(walk(i)[s / 2], at);
+      // piano : rythme « charleston » (1 et le « et » du 2), decale dans la 2e partie
+      if (!B && (s === 0 || s === 3)) keys(chord.voice, s === 0 ? E * 1.6 : E * 1.2, at);
+      if (B && (s === 1 || s === 4 || s === 7)) keys(chord.voice, E * 0.9, at, 0.045);
+      // melodie
+      if (!B) for (const [st, n, len] of MELODY[i]) if (st === s) lead(n, E * len * 0.92, at);
+      // arpeges d'arcade a la fin des mesures 12 et 16
+      if (B && (i === 3 || i === 7) && s >= 4) {
+        const arp = chord.voice.map(n => n + 12);
+        for (let k = 0; k < 2; k++) tone(N(arp[((s - 4) * 2 + k) % 4] + 12), E * 0.45, { type: 'square', vol: 0.035, at: at + k * E / 2, dest: musicGain });
+      }
+      // batterie
+      if (s === 0 || s === 4 || (s === 7 && i === 7)) tone(120, 0.14, { vol: 0.4, to: 42, at, dest: musicGain });
+      if (s === 2 || s === 6) { noise(0.13, { vol: 0.13, from: 2200, to: 1100, at, dest: musicGain }); tone(190, 0.06, { type: 'triangle', vol: 0.08, at, dest: musicGain }); }
+      if (s !== 1 && s !== 5) noise(s % 2 ? 0.06 : 0.12, { vol: s % 2 ? 0.05 : 0.08, from: 9500, to: 7000, at, dest: musicGain, type: 'highpass' });  // ride
+      if (s === 2 || s === 6) noise(0.03, { vol: 0.06, from: 8000, to: 6000, at, dest: musicGain, type: 'highpass' });                  // charleston au pied
+      step++; nextT += E;
     }
   }
 
