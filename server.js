@@ -608,7 +608,7 @@ function originOf(req) {
 }
 
 // ---------------------------------------------------------------- HTTP
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
 // cle secrete de l'ecran de table : seule la page ouverte par le serveur sur ce PC la connait
 const HOST_KEY = rooms.get('LOCAL').hostKey;
 function hostUrl() { return `http://localhost:${PORT}/?cle=${HOST_KEY}`; }
@@ -623,10 +623,10 @@ function isLocal(req) {
   const a = req.socket.remoteAddress || '';
   return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 }
-function serveFile(res, file) {
+function serveFile(res, file, longCache) {
   fs.readFile(path.join(PUBLIC, file), (err, buf) => {
     if (err) { res.writeHead(404); return res.end('Introuvable'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': longCache ? 'public, max-age=604800' : 'no-cache' });
     res.end(buf);
   });
 }
@@ -694,6 +694,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (/^\/[\w-]+\.(js|css|svg|png|ico)$/.test(p)) return serveFile(res, p.slice(1));
+    if (/^\/sons\/[a-z]+\/\d+\.mp3$/.test(p)) return serveFile(res, p.slice(1), true);   // echantillons des instruments
     res.writeHead(404); return res.end('Introuvable');
   }
 

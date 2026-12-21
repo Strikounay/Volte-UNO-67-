@@ -115,3 +115,7 @@ Voir **HEBERGER-EN-LIGNE.md** : le jeu peut être mis en ligne gratuitement sur 
 - `public/qrcode.js` : générateur de QR code (MIT, Kazuhiko Arase).
 - `outils/cloudflared.exe` : téléchargé automatiquement au premier lancement.
 - `public/accueil.html` : page d'accueil de la version en ligne. `package.json` + `render.yaml` : pour l'hébergeur.
+
+## Crédits
+
+Musique : composition originale façon trio de jazz. Sons de piano, contrebasse et vibraphone : banque FluidR3_GM (Frank Wen), licence CC BY 3.0, via midi-js-soundfonts. Détails dans `public/sons/CREDITS.md`.

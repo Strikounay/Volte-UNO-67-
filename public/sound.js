@@ -13,7 +13,7 @@
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
     sfxGain = ctx.createGain(); sfxGain.gain.value = state.sfx ? 0.55 : 0; sfxGain.connect(master);
-    musicGain = ctx.createGain(); musicGain.gain.value = state.music ? 0.16 : 0; musicGain.connect(master);
+    musicGain = ctx.createGain(); musicGain.gain.value = state.music ? 1.1 : 0; musicGain.connect(master);
     startMusic();
   }
   // le navigateur n'autorise le son qu'apres un clic
@@ -81,23 +81,57 @@
     },
   };
 
-  // ---------------- musique : pop arcade avec une touche de jazz (composition originale, generee en direct)
-  // 16 mesures en boucle : 8 avec la melodie, 8 plus calmes avec des petits arpeges facon borne d'arcade.
-  // Croches swinguees, basse qui marche, accords de piano electrique, batterie avec ride jazz.
-  const BPM = 116, E = 60 / BPM / 2, SWING = 0.34;      // duree d'une croche, retard des croches du temps faible
-  // accords (fa majeur) : Fmaj7 Dm7 Gm7 C7 Am7 D7 Gm7 C7 ; voicings sans fondamentale, facon jazz
+  // ---------------- musique : petit trio de jazz (vibraphone, piano, contrebasse, balais)
+  // Composition originale ; les sons d'instruments viennent de la banque FluidR3_GM (CC BY 3.0, voir sons/CREDITS.md).
+  // 16 mesures en boucle : le vibraphone joue le theme, puis le piano improvise une reponse.
+  const BANKS = {                                         // un echantillon toutes les 3 notes, transpose pour les autres
+    piano: { lo: 48, hi: 84 }, contrebasse: { lo: 24, hi: 57 }, vibraphone: { lo: 60, hi: 87 },
+  };
+  const buffers = {};
+  let banksLoading = false;
+  function loadBanks() {
+    if (banksLoading || !ctx) return;
+    banksLoading = true;
+    for (const [inst, r] of Object.entries(BANKS)) {
+      buffers[inst] = {};
+      for (let m = r.lo; m <= r.hi; m += 3) {
+        fetch(`sons/${inst}/${m}.mp3`).then(res => res.arrayBuffer())
+          .then(data => new Promise((ok, ko) => ctx.decodeAudioData(data, ok, ko)))
+          .then(buf => { buffers[inst][m] = buf; }).catch(() => {});
+      }
+    }
+  }
+  // joue une note d'instrument : echantillon le plus proche, transpose, avec une petite fin douce
+  function play(inst, midi, at, dur, vol) {
+    const r = BANKS[inst], bank = buffers[inst];
+    if (!bank) return;
+    let key = r.lo + Math.round((Math.min(r.hi, Math.max(r.lo, midi)) - r.lo) / 3) * 3;
+    if (!bank[key]) { key = Object.keys(bank).map(Number).sort((x, y) => Math.abs(x - midi) - Math.abs(y - midi))[0]; if (key === undefined) return; }
+    const t = ctx.currentTime + Math.max(0, at + (Math.random() - 0.5) * 0.012);   // un peu de « jeu humain »
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = bank[key];
+    src.playbackRate.value = Math.pow(2, (midi - key) / 12);
+    const v = vol * (0.88 + Math.random() * 0.24);
+    g.gain.setValueAtTime(v, t);
+    g.gain.setValueAtTime(v, t + dur);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
+    src.connect(g); g.connect(musicGain);
+    src.start(t); src.stop(t + dur + 0.3);
+  }
+  const BPM = 120, E = 60 / BPM / 2, SWING = 0.36;       // croche ; retard des croches du temps faible (swing)
+  // Fmaj9 Dm7 Gm9 C9 Am7 D7(b9) Gm9 C9 : voicings sans fondamentale, comme au piano jazz
   const PROG = [
-    { root: 41, third: 4, voice: [57, 60, 64, 67] },     // Fmaj9
-    { root: 38, third: 3, voice: [57, 60, 62, 65] },     // Dm7
-    { root: 43, third: 3, voice: [58, 62, 65, 69] },     // Gm9
-    { root: 36, third: 4, voice: [58, 62, 64, 67] },     // C9
-    { root: 45, third: 3, voice: [55, 60, 64, 69] },     // Am7
-    { root: 38, third: 4, voice: [57, 60, 63, 66] },     // D7(b9)
-    { root: 43, third: 3, voice: [58, 62, 65, 69] },     // Gm9
-    { root: 36, third: 4, voice: [58, 62, 64, 67] },     // C9
+    { root: 41, third: 4, voice: [57, 60, 64, 67] },
+    { root: 38, third: 3, voice: [57, 60, 62, 65] },
+    { root: 43, third: 3, voice: [58, 62, 65, 69] },
+    { root: 36, third: 4, voice: [58, 62, 64, 67] },
+    { root: 45, third: 3, voice: [55, 60, 64, 67] },
+    { root: 38, third: 4, voice: [57, 60, 63, 66] },
+    { root: 43, third: 3, voice: [58, 62, 65, 69] },
+    { root: 36, third: 4, voice: [58, 62, 64, 67] },
   ];
-  // melodie : [croche, note MIDI, longueur en croches], une ligne par mesure
-  const MELODY = [
+  // theme au vibraphone : [croche, note, longueur en croches]
+  const THEME = [
     [[0, 72, 1], [1, 69, 1], [2, 72, 2], [4, 76, 2], [6, 74, 1], [7, 72, 1]],
     [[0, 69, 3], [4, 65, 1], [5, 67, 1], [6, 69, 2]],
     [[0, 70, 1], [1, 74, 1], [2, 77, 2], [4, 76, 1], [5, 74, 1], [6, 70, 2]],
@@ -107,53 +141,51 @@
     [[0, 77, 2], [2, 74, 1], [3, 70, 1], [4, 74, 2], [6, 72, 1], [7, 70, 1]],
     [[0, 69, 1], [1, 70, 1], [2, 72, 1], [3, 76, 1], [4, 79, 3]],
   ];
-  function lead(n, dur, at) {                               // lead « arcade » : carre + triangle legerement desaccorde
-    tone(N(n), dur, { type: 'square', vol: 0.05, at, dest: musicGain, attack: 0.012 });
-    tone(N(n) * 1.004, dur * 1.1, { type: 'triangle', vol: 0.07, at, dest: musicGain, attack: 0.012 });
-  }
-  function keys(notes, dur, at, vol = 0.055) {              // piano electrique doux
-    for (const n of notes) {
-      tone(N(n), dur, { type: 'sine', vol, at, dest: musicGain, attack: 0.008 });
-      tone(N(n) * 2, dur * 0.4, { type: 'triangle', vol: vol * 0.25, at, dest: musicGain, attack: 0.004 });
-    }
-  }
-  function bassNote(n, at) {
-    tone(N(n), E * 1.7, { type: 'triangle', vol: 0.55, at, dest: musicGain, attack: 0.01 });
-    tone(N(n), E * 0.5, { type: 'sine', vol: 0.3, at, dest: musicGain, attack: 0.003 });
-  }
-  function walk(i) {                                        // basse qui marche : fondamentale, tierce, quinte, note d'approche
+  // reponse du piano (2e partie)
+  const SOLO = [
+    [[1, 76, 1], [2, 77, 1], [3, 79, 1], [4, 81, 2], [7, 79, 1]],
+    [[0, 77, 1], [1, 76, 1], [2, 74, 1], [3, 72, 1], [4, 69, 3]],
+    [[1, 70, 1], [2, 74, 1], [3, 77, 1], [4, 81, 1], [5, 79, 1], [6, 77, 1], [7, 74, 1]],
+    [[0, 76, 2], [3, 74, 1], [4, 72, 1], [5, 70, 1], [6, 67, 2]],
+    [[0, 69, 1], [1, 72, 1], [2, 76, 1], [3, 79, 1], [4, 81, 2], [6, 79, 1], [7, 76, 1]],
+    [[0, 78, 2], [2, 75, 1], [3, 72, 1], [4, 69, 1], [5, 66, 1], [6, 69, 2]],
+    [[0, 70, 1], [1, 74, 1], [2, 77, 2], [5, 76, 1], [6, 74, 1], [7, 72, 1]],
+    [[0, 70, 2], [2, 67, 1], [3, 64, 1], [4, 65, 4]],
+  ];
+  // accompagnement du piano : quelques rythmes qui tournent (croche de depart, longueur)
+  const COMP = [[[0, 2], [3, 1]], [[1, 1], [4, 2]], [[0, 3], [5, 1]], [[2, 1], [3, 2], [7, 1]]];
+  function walk(i) {                                      // contrebasse qui marche vers l'accord suivant
     const c = PROG[i % 8], next = PROG[(i + 1) % 8].root;
     const approach = next + (next > c.root + 7 ? -1 : 1);
     return [c.root, c.root + c.third, c.root + 7, approach];
   }
+  function brush(at, vol, dur) {                          // balais sur la caisse claire
+    noise(dur, { vol, from: 5000, to: 2500, at, dest: musicGain, type: 'bandpass', q: 0.6 });
+  }
   let step = 0, nextT = 0, timer = null;
   function startMusic() {
+    loadBanks();
     if (timer) return;
-    nextT = ctx.currentTime + 0.1;
+    nextT = ctx.currentTime + 0.3;
     timer = setInterval(schedule, 25);
   }
   function schedule() {
-    while (nextT < ctx.currentTime + 0.15) {
+    while (nextT < ctx.currentTime + 0.2) {
       const s = step % 8, bar = Math.floor(step / 8) % 16, i = bar % 8, chord = PROG[i];
-      const B = bar >= 8;                                   // 2e partie : sans melodie
-      const at = Math.max(0, nextT - ctx.currentTime + (s % 2 ? E * SWING : 0));
-      // basse
-      if (s % 2 === 0) bassNote(walk(i)[s / 2], at);
-      // piano : rythme « charleston » (1 et le « et » du 2), decale dans la 2e partie
-      if (!B && (s === 0 || s === 3)) keys(chord.voice, s === 0 ? E * 1.6 : E * 1.2, at);
-      if (B && (s === 1 || s === 4 || s === 7)) keys(chord.voice, E * 0.9, at, 0.045);
-      // melodie
-      if (!B) for (const [st, n, len] of MELODY[i]) if (st === s) lead(n, E * len * 0.92, at);
-      // arpeges d'arcade a la fin des mesures 12 et 16
-      if (B && (i === 3 || i === 7) && s >= 4) {
-        const arp = chord.voice.map(n => n + 12);
-        for (let k = 0; k < 2; k++) tone(N(arp[((s - 4) * 2 + k) % 4] + 12), E * 0.45, { type: 'square', vol: 0.035, at: at + k * E / 2, dest: musicGain });
+      const solo = bar >= 8;
+      const at = nextT - ctx.currentTime + (s % 2 ? E * SWING : 0);
+      if (s % 2 === 0) play('contrebasse', walk(i)[s / 2], at, E * 1.8, 0.9);
+      for (const [st, len] of COMP[(bar + (solo ? 1 : 0)) % COMP.length]) {
+        if (st === s) for (const n of chord.voice) play('piano', n, at, E * len * 0.9, solo ? 0.13 : 0.16);
       }
-      // batterie
-      if (s === 0 || s === 4 || (s === 7 && i === 7)) tone(120, 0.14, { vol: 0.4, to: 42, at, dest: musicGain });
-      if (s === 2 || s === 6) { noise(0.13, { vol: 0.13, from: 2200, to: 1100, at, dest: musicGain }); tone(190, 0.06, { type: 'triangle', vol: 0.08, at, dest: musicGain }); }
-      if (s !== 1 && s !== 5) noise(s % 2 ? 0.06 : 0.12, { vol: s % 2 ? 0.05 : 0.08, from: 9500, to: 7000, at, dest: musicGain, type: 'highpass' });  // ride
-      if (s === 2 || s === 6) noise(0.03, { vol: 0.06, from: 8000, to: 6000, at, dest: musicGain, type: 'highpass' });                  // charleston au pied
+      for (const [st, n, len] of (solo ? SOLO : THEME)[i]) {
+        if (st === s) play(solo ? 'piano' : 'vibraphone', n, at, E * len * 0.95, solo ? 0.34 : 0.42);
+      }
+      // batterie aux balais : frottement sur chaque temps, petit coup sur 2 et 4, cymbale tres douce
+      if (s % 2 === 0) brush(at, 0.025, E * 1.9);
+      if (s === 2 || s === 6) brush(at, 0.05, 0.09);
+      if (s % 2 === 0 || s === 3 || s === 7) noise(0.18, { vol: s % 2 ? 0.012 : 0.02, from: 7000, to: 5000, at, dest: musicGain, type: 'highpass' });
+      if (s === 0 && i % 2 === 0) tone(70, 0.25, { vol: 0.12, to: 50, at, dest: musicGain });   // grosse caisse discrete
       step++; nextT += E;
     }
   }
@@ -163,7 +195,7 @@
     get sfx() { return state.sfx; },
     get music() { return state.music; },
     toggleSfx() { state.sfx = !state.sfx; localStorage.setItem('volte-sfx', state.sfx ? '1' : '0'); init(); if (sfxGain) sfxGain.gain.value = state.sfx ? 0.55 : 0; return state.sfx; },
-    toggleMusic() { state.music = !state.music; localStorage.setItem('volte-music', state.music ? '1' : '0'); init(); if (musicGain) musicGain.gain.setTargetAtTime(state.music ? 0.16 : 0, ctx.currentTime, 0.2); return state.music; },
-    duck(on) { if (musicGain && state.music) musicGain.gain.setTargetAtTime(on ? 0.06 : 0.16, ctx.currentTime, 0.3); },
+    toggleMusic() { state.music = !state.music; localStorage.setItem('volte-music', state.music ? '1' : '0'); init(); if (musicGain) musicGain.gain.setTargetAtTime(state.music ? 1.1 : 0, ctx.currentTime, 0.2); return state.music; },
+    duck(on) { if (musicGain && state.music) musicGain.gain.setTargetAtTime(on ? 0.45 : 1.1, ctx.currentTime, 0.3); },
   };
 })();
